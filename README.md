@@ -31,48 +31,6 @@ A cloud-synchronized, Wi-Fi-controlled rover powered by an **ESP32-CAM (AI-Think
 
 ---
 
-## 🚀 Setup & Deployment Guide
-
-### 1. Firebase Configuration
-1. Create a project in the [Firebase Console](https://console.firebase.google.com/).
-2. Enable **Authentication → Sign-in method → Email/Password** and create an authorized user account (e.g., `rover@yourdomain.com`).
-3. Create a **Realtime Database** and apply the following security rules under **Realtime Database → Rules**:
-
-```json
-{
-  "rules": {
-    ".read": false,
-    ".write": false,
-    "rover": {
-      ".read": "auth != null",
-      ".write": "auth != null",
-      "command": {
-        ".validate": "newData.isString() && (newData.val() === 'forward' || newData.val() === 'backward' || newData.val() === 'left' || newData.val() === 'right' || newData.val() === 'stop')"
-      },
-      "flash": {
-        ".validate": "newData.isBoolean()"
-      },
-      "seq": {
-        ".validate": "newData.isNumber()"
-      }
-    }
-  }
-}
-```
-
-### 2. Web Dashboard (`index.html` on GitHub Pages)
-1. Open `index.html` and update the `FIREBASE_CONFIG` object with your project's `apiKey`, `authDomain`, `databaseURL`, and `projectId`.
-2. Push `index.html` to a GitHub repository and enable **GitHub Pages** (**Settings → Pages → Deploy from branch**).
-3. Open the generated `https://<username>.github.io/<repo>/` URL on your phone or laptop.
-
-### 3. ESP32-CAM Firmware (`ESP32_CAM_Robot.ino`)
-1. Open `ESP32_CAM_Robot.ino` in the **Arduino IDE**.
-2. Select Board: **`AI Thinker ESP32-CAM`** (Partition Scheme: `Huge APP (3MB No OTA/1MB SPIFFS)`).
-3. Fill in your Wi-Fi credentials (`WIFI_SSID`, `WIFI_PASS`) and Firebase credentials (`FIREBASE_API_KEY`, `FIREBASE_DB_URL`, `FIREBASE_USER_EMAIL`, `FIREBASE_USER_PASS`).
-4. Connect `GPIO 0` to `GND` to enter flashing mode, upload the sketch, disconnect `GPIO 0`, and press **Reset**.
-
----
-
 ## 🎮 Controls & Voice Commands
 
 Once signed into the **Service Robot Control Panel**, you can control the rover using either the virtual joystick, the quick-tap command buttons, or by tapping **🎙️ Mic** and speaking:
