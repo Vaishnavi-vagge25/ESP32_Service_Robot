@@ -232,18 +232,9 @@
   </div>
 </div>
 
+<script src="./config.js"></script>
 <script>
-  const FIREBASE_CONFIG = {
-    apiKey: "AIzaSyCy6-dsqSBqa0buhxX88cHjjM7pV2YAtSs",
-    authDomain: "esp32-ai-robot-c1cec.firebaseapp.com",
-    databaseURL: "https://esp32-ai-robot-c1cec-default-rtdb.asia-southeast1.firebasedatabase.app",
-    projectId: "esp32-ai-robot-c1cec",
-    storageBucket: "esp32-ai-robot-c1cec.firebasestorage.app",
-    messagingSenderId: "340721014653",
-    appId: "1:340721014653:web:74668f644d9570915e5e14",
-    streamHost: "rover-car.local",
-    streamPort: 81
-  };
+  const FIREBASE_CONFIG = window.FIREBASE_CONFIG || {};
 
   let idToken = null;
   let flashToggle = false;
@@ -263,10 +254,12 @@
   const btnVoice = document.getElementById("btnVoice");
 
   function getStreamUrl() {
+    const streamHost = FIREBASE_CONFIG.streamHost || "rover-car.local";
+    const streamPort = FIREBASE_CONFIG.streamPort || 81;
     const host = (window.location.hostname && window.location.hostname !== "" && !window.location.hostname.endsWith(".github.io"))
       ? window.location.hostname
-      : FIREBASE_CONFIG.streamHost;
-    return `http://${host}:${FIREBASE_CONFIG.streamPort}/stream`;
+      : streamHost;
+    return `http://${host}:${streamPort}/stream`;
   }
 
   function setLoggedInUI(loggedIn) {
@@ -280,6 +273,10 @@
   }
 
   async function signInFirebase() {
+    if (!FIREBASE_CONFIG.apiKey || !FIREBASE_CONFIG.databaseURL) {
+      loginStatus.innerText = "Missing config.js — check GitHub Actions deployment.";
+      return;
+    }
     const email = emailInput.value.trim();
     const password = passInput.value;
     if (!email || !password) {
