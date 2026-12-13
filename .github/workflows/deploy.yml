@@ -1,0 +1,53 @@
+name: Deploy Service Robot Control Panel
+
+on:
+  push:
+    branches: [ "main" ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: "pages"
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Generate config.js from GitHub Secrets
+        run: |
+          cat << 'EOF' > config.js
+          window.FIREBASE_CONFIG = {
+            apiKey: "${{ secrets.FIREBASE_API_KEY }}",
+            authDomain: "esp32-service-robot.firebaseapp.com",
+            databaseURL: "${{ secrets.FIREBASE_DB_URL }}",
+            projectId: "esp32-service-robot",
+            storageBucket: "esp32-service-robot.firebasestorage.app",
+            messagingSenderId: "46357075592",
+            appId: "1:46357075592:web:20ac734e15948fb014b13d",
+            streamHost: "rover-car.local",
+            streamPort: 81
+          };
+          EOF
+
+      - name: Setup Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: '.'
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
