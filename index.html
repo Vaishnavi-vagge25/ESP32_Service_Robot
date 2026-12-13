@@ -225,6 +225,40 @@
       height: auto;
       aspect-ratio: 16 / 9;
       object-fit: cover;
+      transform: rotate(180deg);
+    }
+
+    .stream-notice {
+      position: absolute;
+      left: 10px;
+      right: 10px;
+      bottom: 10px;
+      background: rgba(11, 13, 20, 0.88);
+      border: 1px solid var(--border-strong);
+      border-radius: 10px;
+      padding: 7px 10px;
+      font-size: 0.72rem;
+      color: #cbd5e1;
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .stream-notice.visible {
+      display: flex;
+    }
+
+    .retry-mini-btn {
+      padding: 5px 9px;
+      border-radius: 8px;
+      border: 1px solid #4f5d82;
+      background: #22293d;
+      color: #fff;
+      font-size: 0.7rem;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
     }
 
     .utility-bar {
@@ -278,7 +312,6 @@
       min-height: 20px;
     }
 
-    /* Controls grid: stacked on mobile, side-by-side on tablet/laptop */
     .controls-grid {
       display: grid;
       grid-template-columns: 1fr;
@@ -424,6 +457,10 @@
   <div id="roverPanel">
     <div class="video-wrapper">
       <img id="stream" src="" alt="Service Robot Control Panel Live Feed">
+      <div class="stream-notice" id="streamNotice">
+        <span id="streamNoticeText">Feed waiting or blocked on mobile (check Wi-Fi / mDNS / HTTPS mixed content).</span>
+        <button class="retry-mini-btn" type="button" id="btnRetryStream">Retry Feed</button>
+      </div>
     </div>
 
     <div class="utility-bar">
@@ -472,6 +509,7 @@
   let cmdSeq = 0;
   let lastBaseDrive = "stop";
   let returnTimer = null;
+  let streamRetryTimer = null;
   const TURN_MS = 450;
 
   const loginPanel = document.getElementById("loginPanel");
@@ -480,27 +518,77 @@
   const passInput = document.getElementById("passInput");
   const loginStatus = document.getElementById("loginStatus");
   const streamImg = document.getElementById("stream");
+  const streamNotice = document.getElementById("streamNotice");
+  const streamNoticeText = document.getElementById("streamNoticeText");
+  const btnRetryStream = document.getElementById("btnRetryStream");
   const cmdStatus = document.getElementById("cmdStatus");
   const voiceStatus = document.getElementById("voiceStatus");
   const btnVoice = document.getElementById("btnVoice");
 
-  function getStreamUrl() {
+  function getStreamUrl(bustCache = false) {
     const streamHost = FIREBASE_CONFIG.streamHost || "rover-car.local";
     const streamPort = FIREBASE_CONFIG.streamPort || 81;
     const host = (window.location.hostname && window.location.hostname !== "" && !window.location.hostname.endsWith(".github.io"))
       ? window.location.hostname
       : streamHost;
-    return `http://${host}:${streamPort}/stream`;
+    const base = `http://${host}:${streamPort}/stream`;
+    return bustCache ? `${base}?t=${Date.now()}` : base;
   }
 
+  function clearStreamRetry() {
+    if (streamRetryTimer) {
+      clearTimeout(streamRetryTimer);
+      streamRetryTimer = null;
+    }
+  }
+
+  function startStream(bustCache = false) {
+    clearStreamRetry();
+    streamNotice.classList.remove("visible");
+    streamImg.src = getStreamUrl(bustCache);
+  }
+
+  function stopStream() {
+    clearStreamRetry();
+    streamNotice.classList.remove("visible");
+    streamImg.removeAttribute("src");
+  }
+
+  streamImg.addEventListener("load", () => {
+    clearStreamRetry();
+    streamNotice.classList.remove("visible");
+  });
+
+  streamImg.addEventListener("error", () => {
+    if (!idToken) return;
+    const isHttpsPage = window.location.protocol === "https:";
+    streamNoticeText.innerText = isHttpsPage
+      ? "Mobile blocked HTTP stream on HTTPS page (or .local unreachable). Retrying..."
+      : "Stream unavailable on mobile. Retrying connection...";
+    streamNotice.classList.add("visible");
+    clearStreamRetry();
+    streamRetryTimer = setTimeout(() => {
+      if (idToken) startStream(true);
+    }, 2500);
+  });
+
+  btnRetryStream.addEventListener("click", () => {
+    if (idToken) startStream(true);
+  });
+
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden && idToken) {
+      startStream(true);
+    }
+  });
+
   function setLoggedInUI(loggedIn) {
-    loginPanel.style.display = loggedIn ? "grid" : "grid";
     loginPanel.style.display = loggedIn ? "none" : "grid";
     roverPanel.style.display = loggedIn ? "block" : "none";
     if (loggedIn) {
-      streamImg.src = getStreamUrl();
+      startStream(true);
     } else {
-      streamImg.src = "";
+      stopStream();
     }
   }
 
@@ -536,6 +624,7 @@
   function logoutFirebase() {
     idToken = null;
     clearTimeout(returnTimer);
+    clearStreamRetry();
     if (isListening && recognition) {
       isListening = false;
       recognition.stop();
